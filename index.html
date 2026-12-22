@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#07030f">
-<title>محفضتي ومعاملاتي</title>
+<title>محفظتي ومعاملاتي</title>
 <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
 <style>
   :root{
@@ -125,8 +125,8 @@
 <section id="login" class="center-screen" hidden>
   <div class="glass login">
     <div class="logo">🌌</div>
-    <h1>هلا عمي فهد</h1>
-    <p class="muted">اذكر الله</p>
+    <h1 id="loginTitle">هلا عمي فهد</h1>
+    <p class="muted" id="loginSub">اذكر الله</p>
     <form id="loginForm">
       <input id="lu" placeholder="اسم المستخدم أو البريد" autocomplete="username" required>
       <input id="lp" type="password" placeholder="كلمة المرور" autocomplete="current-password" required>
@@ -268,7 +268,7 @@
 <!-- Viewer (shared link, read-only) -->
 <div id="viewer" hidden>
   <header class="top glass">
-    <div><b>هلا عمي فهد</b><br><small>وضع المشاهدة فقط</small></div>
+    <div><b id="viewerName">الحساب</b><br><small>وضع المشاهدة فقط</small></div>
     <button class="btn ghost small" id="viewerLogout">خروج</button>
   </header>
   <main id="viewerBody"></main>
@@ -909,6 +909,7 @@ function renderSettings(){
 /* ---------- viewer ---------- */
 function renderViewer(){
   const a = S.viewAcc;
+  $("viewerName").textContent = a ? a.name : "الحساب";
   $("viewerBody").innerHTML = !a
     ? `<p class="muted center">هذا الحساب لم يعد متاحًا</p>`
     : `${bankCard(a)}<div class="row head"><h3>سجل العمليات</h3></div>
@@ -1442,7 +1443,15 @@ async function emptyTrash(btn){
 
 /* ---------- static setup ---------- */
 const hashUser = (location.hash.match(/#v=([a-z0-9]+)/) || [])[1];
-if (hashUser) $("lu").value = hashUser;
+if (hashUser){
+  $("lu").value = hashUser;
+  $("lu").required = false;
+  $("lu").hidden = true;
+  $("loginTitle").textContent = "عرض الحساب";
+  $("loginSub").textContent = "أدخل كلمة مرور المشاهدة التي وصلتك";
+  $("lp").placeholder = "كلمة مرور المشاهدة";
+  $("loginBtn").textContent = "عرض الحساب";
+}
 
 /* ---------- events ---------- */
 $("loginForm").addEventListener("submit", e => {
