@@ -1301,11 +1301,9 @@ function renderShareBody(){
   if (act && act.username && !(S.lastShare && S.lastShare.accId === acc.id)){
     const link = SITE + "#v=" + act.username;
     S.lastShare = {accId: acc.id, name: acc.name, pw: null, link, qr: null};
-    if (typeof QRCode !== "undefined"){
-      QRCode.toDataURL(link, {width: 460, margin: 1}).then(qr => {
-        if (S.lastShare && S.lastShare.link === link){ S.lastShare.qr = qr; renderShareBody(); }
-      }).catch(console.warn);
-    }
+    qrFor(link).then(qr => {
+      if (S.lastShare && S.lastShare.link === link){ S.lastShare.qr = qr; renderShareBody(); }
+    });
   }
   const r = act && S.lastShare && S.lastShare.accId === acc.id ? S.lastShare : null;
   $("shareBody").innerHTML = `
@@ -1340,7 +1338,7 @@ async function createShare(btn){
     await Promise.all(old.map(s => updateDoc(doc(db, "shares", s.id), {active: false})));
     await setDoc(doc(db, "shares", cred.user.uid), {accountId: acc.id, username: uname, active: true, createdAt: Date.now()});
     const link = SITE + "#v=" + uname;
-    const qr = typeof QRCode !== "undefined" ? await QRCode.toDataURL(link, {width: 460, margin: 1}) : "";
+    const qr = await qrFor(link);
     S.lastShare = {accId: acc.id, name: acc.name, pw, link, qr};
     audit("share", "account", acc.name, null, "new link");
     renderShareBody(); toast("تم إنشاء الرابط");
@@ -1354,6 +1352,12 @@ async function stopShares(btn){
     audit("stop-share", "account", acc.name);
     S.lastShare = null; renderShareBody(); toast("تم إيقاف الرابط");
   });
+}
+async function qrFor(link){
+  if (typeof QRCode !== "undefined"){
+    try { return await QRCode.toDataURL(link, {width: 460, margin: 1}); } catch {}
+  }
+  return "https://api.qrserver.com/v1/create-qr-code/?size=460x460&margin=10&data=" + encodeURIComponent(link);
 }
 async function shareImageBlob(r){
   const img = new Image(); img.src = r.qr; await img.decode();
