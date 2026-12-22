@@ -1,0 +1,86 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAdmin() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/config/admins)
+        && request.auth.uid in get(/databases/$(database)/documents/config/admins).data.uids;
+    }
+
+    function myShare() {
+      return get(/databases/$(database)/documents/shares/$(request.auth.uid));
+    }
+
+    function isViewer() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/shares/$(request.auth.uid))
+        && myShare().data.active == true;
+    }
+
+    function myAccountId() {
+      return myShare().data.accountId;
+    }
+
+    match /config/admins {
+      allow read: if request.auth != null && request.auth.uid in resource.data.uids;
+      allow create: if request.auth != null
+        && request.auth.uid in request.resource.data.uids
+        && request.resource.data.uids.size() <= 2;
+      allow update: if request.auth != null
+        && request.auth.uid in resource.data.uids
+        && request.resource.data.uids.size() <= 2;
+      allow delete: if false;
+    }
+
+    match /shares/{shareId} {
+      allow read: if isAdmin() || (request.auth != null && request.auth.uid == shareId);
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /accounts/{accountId} {
+      allow read: if isAdmin() || (isViewer() && accountId == myAccountId());
+      allow create: if isAdmin() && request.resource.data.balance is number;
+      allow update, delete: if isAdmin();
+    }
+
+    // Transactions: admin can create and edit (balance is kept consistent by the app's transaction).
+    // Delete is never allowed; removal is a soft delete (deleted: true).
+    match /transactions/{txId} {
+      allow read: if isAdmin() || (isViewer() && resource.data.accountId == myAccountId());
+      allow create: if isAdmin()
+        && request.resource.data.amount is number
+        && request.resource.data.amount > 0;
+      allow update: if isAdmin();
+      allow delete: if false;
+    }
+
+    match /debts/{debtId} {
+      allow read, create, update, delete: if isAdmin();
+    }
+
+    match /debtPayments/{payId} {
+      allow read, create: if isAdmin();
+      allow update, delete: if false;
+    }
+
+    match /appointments/{apptId} {
+      allow read, create, update, delete: if isAdmin();
+    }
+
+    match /notes/{noteId} {
+      allow read, create, update, delete: if isAdmin();
+    }
+
+    // Audit log: append-only
+    match /auditLogs/{logId} {
+      allow read, create: if isAdmin();
+      allow update, delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
