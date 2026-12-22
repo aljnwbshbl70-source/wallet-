@@ -1300,9 +1300,11 @@ function renderShareBody(){
   if (act && act.username && !(S.lastShare && S.lastShare.accId === acc.id)){
     const link = SITE + "#v=" + act.username;
     S.lastShare = {accId: acc.id, name: acc.name, pw: null, link, qr: null};
-    QRCode.toDataURL(link, {width: 460, margin: 1}).then(qr => {
-      if (S.lastShare && S.lastShare.link === link){ S.lastShare.qr = qr; renderShareBody(); }
-    });
+    if (typeof QRCode !== "undefined"){
+      QRCode.toDataURL(link, {width: 460, margin: 1}).then(qr => {
+        if (S.lastShare && S.lastShare.link === link){ S.lastShare.qr = qr; renderShareBody(); }
+      }).catch(console.warn);
+    }
   }
   const r = act && S.lastShare && S.lastShare.accId === acc.id ? S.lastShare : null;
   $("shareBody").innerHTML = `
@@ -1314,8 +1316,8 @@ function renderShareBody(){
       <button class="btn wide" id="shareBtn">إنشاء رابط جديد</button>
     </form>
     <p class="muted"><small>إنشاء رابط جديد يوقف الروابط السابقة لهذا الحساب.</small></p>
-    ${r && r.qr ? `<div class="glass card center">
-      <img class="qr" src="${r.qr}" alt="QR">
+    ${r ? `<div class="glass card center">
+      ${r.qr ? `<img class="qr" src="${r.qr}" alt="QR">` : ""}
       ${r.pw ? `<b>كلمة المرور: <span dir="ltr">${esc(r.pw)}</span></b>`
              : `<small>كلمة المرور لا تُحفظ لأسباب أمنية. إن نسيتها أنشئ رابطًا جديدًا.</small>`}
       <p dir="ltr" style="word-break:break-all;font-size:.85em">${esc(r.link)}</p>
@@ -1337,7 +1339,7 @@ async function createShare(btn){
     await Promise.all(old.map(s => updateDoc(doc(db, "shares", s.id), {active: false})));
     await setDoc(doc(db, "shares", cred.user.uid), {accountId: acc.id, username: uname, active: true, createdAt: Date.now()});
     const link = SITE + "#v=" + uname;
-    const qr = await QRCode.toDataURL(link, {width: 460, margin: 1});
+    const qr = typeof QRCode !== "undefined" ? await QRCode.toDataURL(link, {width: 460, margin: 1}) : "";
     S.lastShare = {accId: acc.id, name: acc.name, pw, link, qr};
     audit("share", "account", acc.name, null, "new link");
     renderShareBody(); toast("تم إنشاء الرابط");
